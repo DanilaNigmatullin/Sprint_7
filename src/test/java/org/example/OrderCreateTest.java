@@ -1,7 +1,8 @@
 package org.example;
 
-import io.qameta.allure.Step;
+import io.qameta.allure.Description;
 import io.restassured.RestAssured;
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -11,13 +12,12 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 
-import static io.restassured.RestAssured.given;
+import static org.apache.http.HttpStatus.*;
 import static org.hamcrest.Matchers.*;
 
 @RunWith(Parameterized.class)
 public class OrderCreateTest {
 
-    private static final String BASE_URL = "https://qa-scooter.praktikum-services.ru";
     private static final String FIRST_NAME = "Ivan";
     private static final String LAST_NAME = "Ivanov";
     private static final String ADDRESS = "Moscow";
@@ -28,6 +28,8 @@ public class OrderCreateTest {
     private static final String COMMENT = "test";
 
     private final List<String> color;
+    private OrderClient orderClient;
+    private int track;
 
     public OrderCreateTest(List<String> color) {
         this.color = color;
@@ -45,22 +47,30 @@ public class OrderCreateTest {
 
     @Before
     public void setUp() {
-        RestAssured.baseURI = BASE_URL;
+        RestAssured.baseURI = Endpoints.BASE_URL;
+        orderClient = new OrderClient();
+    }
+
+    @After
+    public void tearDown() {
+        if (track != 0) {
+            orderClient.cancel(track);
+        }
     }
 
     @Test
-    @Step("Проверка: создание заказа с цветом {color} — код 201 и track в ответе")
+    @Description("Создание заказа с цветом — код 201 и track в ответе")
     public void testCreateOrderWithColor() {
         Order order = new Order(
                 FIRST_NAME, LAST_NAME, ADDRESS, METRO_STATION,
                 PHONE, RENT_TIME, DELIVERY_DATE, COMMENT, color
         );
-        given()
-                .header("Content-type", "application/json")
-                .body(order)
-                .post("/api/v1/orders")
+        track = orderClient.create(order)
                 .then()
-                .statusCode(201)
-                .body("track", notNullValue());
+                .statusCode(SC_CREATED)
+                .body("track", notNullValue())
+                .extract()
+                .jsonPath()
+                .getInt("track");
     }
 }
